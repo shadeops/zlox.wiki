@@ -16,7 +16,7 @@ My approach to reading the book has been to read a chapter away from the compute
 ## Tree Walk Interpreter
 
 ### Disclaimer
-Jlox, or the tree walk interpreter, is implemented in Java and uses inheritance, polymorphism and Java's garbage collector. This is of course at odds with the feature set of Zig so a balance must struck between matching the Jlox implementation versus what is considered to be good practice in Zig. Some choices made are surely objectionable (I found myself grumbling at the path I took multiple times) but attempting to match Jlox implementation provided obstacles and thus learning experiences. At some point in the future it may be fun to revisit the tree walk interpreter with a fully Zig oriented mindset.
+Jlox, or the tree walk interpreter, is implemented in Java and uses inheritance, polymorphism, interfaces and Java's garbage collector. This is of course at odds with the feature set of Zig so a balance must struck between matching the Jlox implementation versus what is considered to be good practice in Zig. Some choices made are surely objectionable (I found myself grumbling at the path I took multiple times) but attempting to match Jlox implementation provided obstacles and thus learning experiences. At some point in the future it may be fun to revisit the tree walk interpreter with a fully Zig oriented mindset.
 
 ### Notes
 
@@ -32,7 +32,7 @@ const Object = struct {
 ```
 If you are thinking this should have been a [Tagged Union](https://ziglang.org/documentation/master/#Tagged-union) then you are absolutely right and was changed to use just that once I learned about them.
 
-#### Interfaces
+#### Polymorphism and Fat Pointers
 When all you have is a hammer, everything looks like a nail.
 Jlox defines abstract base classes for Expr (expressions) and Stmt (statements), then for each has multiple concrete subclasses. I started this project during Zig 0.9's [Allocgate](https://pithlessly.github.io/allocgate.html) so fat pointers for polymorphism was very much on my mind. This was the approach I took ie)
 ```zig
@@ -91,7 +91,13 @@ Everything was going great from Chapter 5 to Chapter 8 when I encountered
         return new Expr.Assign(name, value);
       }
 ```
-Up until this point everything was happy with just `Expr.accept()`. Now I need introspection on my types to cast them back from an `Expr` to whatever. As a work around I ended up adding a `expr_type: ExprType` field to `Expr` and initializing it with the appropriate enum in the `toExpr()` calls. An active TODO is to revisit these structs and re-implement them with tagged unions and compare the ergonomics of both approaches.
+Up until this point everything was happy with just `Expr.accept()`. Now I need introspection on my types to cast them back from an `Expr` to whatever. As a workaround I ended up adding a `expr_type: ExprType` field to `Expr` and initializing it with the appropriate enum in the `toExpr()` calls. An active TODO is to revisit these structs and re-implement them with tagged unions and compare the ergonomics of both approaches.
+
+##### Interfaces and Objects
+Another area of friction was LoxCallables, an interface for Lox functions and classes. In Zig, I implemented these with fat pointers as well. Often LoxCallables would need to be passed around as the more generic Objects. So the conversion looked like `LoxFunction.toCallable() -> LoxCallable -> Object.initCallable()` which felt a bit clumsy. This also introduced extra mental load of which type I actually needed to be working with. For example if a LoxClass or LoxFunction needed to be stored in a std.StringHashMap(Object) had to go through the previous conversions, then converted back once fetched from the map.  This is definitely an area which could be improved.
+
+##### Lifetimes
+Creating a struct then a fat pointer interface to it introduces a coupling between the two. The interface has a pointer to the original struct which means it has to live longer than the interface itself. While this wasn't an issue due to blindly using the arena allocator, if I were to try to free memory more aggressively this would surely introduce use after free bugs.
 
 #### Try Hard
 I got in a nasty habit of adding `try` to almost every line. It was a slow knife. Initially I wasn't sure how best to handle the various errors, which resulting in many error sets being returned. Of course over time this compounded and grew. Once I finished the tree walk interpreter I started to go back and clean these up. Surprisingly (or not surprisingly) there were only a few functions that were actually error generation sites. Just by doing a little bit of error handling at these locations I was able to remove dozens of Error Unions. Going forward I'll resist the urge to be lazy.
@@ -117,7 +123,7 @@ environment.enclosing = self.environment;
 which caused Lox variables not to be resolved correctly. A simple mistake but took quite a while to track down.
 
 # Related Zig Issues
-Throughout the process I ran into a few Zig issues and proposals that would be helpful.
+Throughout the process I ran into a few Zig issues as well as a few proposals, if implemented, would be helpful.
 ## Bugs
 * https://github.com/ziglang/zig/issues/4562, worked around but took a while to realize was a Zig issue.
 * https://github.com/ziglang/zig/issues/6059
