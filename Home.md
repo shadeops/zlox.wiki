@@ -115,3 +115,12 @@ In one instance I forgot the following line
 environment.enclosing = self.environment;
 ```
 which caused Lox variables not to be resolved correctly. A simple mistake but took quite a while to track down.
+
+# Related Zig Issues
+Throughout the process I ran into a few Zig issues and proposals that would be helpful.
+## Bugs
+* https://github.com/ziglang/zig/issues/4562, worked around but took a while to realize was a Zig issue.
+* https://github.com/ziglang/zig/issues/6059
+
+## Proposals
+* https://github.com/ziglang/zig/issues/2473, for whatever reason I expected to be able to do this, and was surprised when I couldn't. Happy to see it accepted.
